@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Southwest Road Trip · Vegas → Zion → Death Valley</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<style>
+  :root {
+    --cream: #f4ecdf;
+    --cream-dark: #e8dcc4;
+    --ink: #1f1a16;
+    --ink-soft: #4a3f37;
+    --canyon: #b8482a;
+    --canyon-dark: #8f3520;
+    --rust: #d97744;
+    --gold: #e0a458;
+    --sage: #6b7f5a;
+    --dusk: #6b4e6e;
+    --shadow: rgba(31, 26, 22, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: 'Manrope', -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-image:
+      radial-gradient(circle at 20% 0%, rgba(224, 164, 88, 0.08) 0%, transparent 50%),
+      radial-gradient(circle at 100% 100%, rgba(184, 72, 42, 0.05) 0%, transparent 50%);
+  }
+
+  /* HEADER */
+  header {
+    padding: 18px 28px 14px;
+    border-bottom: 1px solid var(--cream-dark);
+    background: var(--cream);
+    position: relative;
+    z-index: 10;
+  }
+  .title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-size: clamp(22px, 3.5vw, 34px);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--ink);
+  }
+  h1 em {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--canyon);
+  }
+  .sub {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--ink-soft);
+    font-weight: 600;
+  }
+
+  /* DAY TABS */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-top: 14px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+
+  .tab {
+    flex-shrink: 0;
+    padding: 8px 16px;
+    border: 1.5px solid transparent;
+    background: transparent;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .tab:hover { background: var(--cream-dark); color: var(--ink); }
+  .tab.active {
+    background: var(--ink);
+    color: var(--cream);
+    border-color: var(--ink);
+  }
+  .tab-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ink-soft);
+  }
+  .tab.active .tab-dot { background: var(--cream); }
+  .tab[data-day="1"] .tab-dot { background: var(--canyon); }
+  .tab[data-day="2"] .tab-dot { background: var(--sage); }
+  .tab[data-day="3"] .tab-dot { background: var(--gold); }
+  .tab[data-day="4"] .tab-dot { background: var(--dusk); }
+
+  /* MAIN LAYOUT */
+  main {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  #map {
+    flex: 1;
+    min-height: 0;
+    background: var(--cream-dark);
+  }
+
+  /* SIDEBAR */
+  aside {
+    width: 380px;
+    border-left: 1px solid var(--cream-dark);
+    background: var(--cream);
+    overflow-y: auto;
+    padding: 20px 22px 32px;
+  }
+  aside::-webkit-scrollbar { width: 6px; }
+  aside::-webkit-scrollbar-track { background: transparent; }
+  aside::-webkit-scrollbar-thumb { background: var(--cream-dark); border-radius: 3px; }
+
+  .day-header {
+    font-family: 'Fraunces', serif;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--ink-soft);
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .day-title {
+    font-family: 'Fraunces', serif;
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+  }
+  .day-narrative {
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-bottom: 24px;
+    font-style: italic;
+    line-height: 1.55;
+  }
+
+  .stop {
+    position: relative;
+    padding: 0 0 24px 36px;
+    border-left: 2px dashed var(--cream-dark);
+    margin-left: 12px;
+    transition: opacity 0.2s ease;
+  }
+  .stop:last-child { border-left-color: transparent; padding-bottom: 8px; }
+
+  .stop-marker {
+    position: absolute;
+    left: -15px;
+    top: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--canyon);
+    color: var(--cream);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fraunces', serif;
+    font-weight: 800;
+    font-size: 14px;
+    border: 3px solid var(--cream);
+    box-shadow: 0 2px 6px var(--shadow);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .stop:hover .stop-marker { transform: scale(1.1); }
+
+  .stop[data-day="1"] .stop-marker { background: var(--canyon); }
+  .stop[data-day="2"] .stop-marker { background: var(--sage); }
+  .stop[data-day="3"] .stop-marker { background: var(--gold); color: var(--ink); }
+  .stop[data-day="4"] .stop-marker { background: var(--dusk); }
+
+  .stop-time {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--ink-soft);
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .stop-name {
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 6px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .stop-name:hover { color: var(--canyon); }
+  .stop-notes {
+    font-size: 13px;
+    color: var(--ink-soft);
+    line-height: 1.5;
+    margin-bottom: 8px;
+  }
+  .stop-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    border-radius: 999px;
+    border: 1.5px solid var(--ink);
+    color: var(--ink);
+    background: transparent;
+    transition: all 0.15s ease;
+    cursor: pointer;
+  }
+  .btn:hover { background: var(--ink); color: var(--cream); }
+  .btn-primary { background: var(--canyon); border-color: var(--canyon); color: var(--cream); }
+  .btn-primary:hover { background: var(--canyon-dark); border-color: var(--canyon-dark); }
+
+  /* MAP POPUP */
+  .leaflet-popup-content-wrapper {
+    border-radius: 12px;
+    background: var(--cream);
+    box-shadow: 0 8px 28px var(--shadow);
+    padding: 4px;
+  }
+  .leaflet-popup-content { margin: 14px 16px; font-family: 'Manrope', sans-serif; }
+  .leaflet-popup-tip { background: var(--cream); }
+
+  .pop-time {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--ink-soft);
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+  .pop-name {
+    font-family: 'Fraunces', serif;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 6px;
+  }
+  .pop-notes {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    margin-bottom: 10px;
+    line-height: 1.5;
+  }
+
+  /* Custom marker icon */
+  .map-pin {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Fraunces', serif;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--cream);
+    border: 3px solid var(--cream);
+    box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+    transition: transform 0.15s;
+  }
+  .map-pin:hover { transform: scale(1.15); }
+  .map-pin.day-1 { background: var(--canyon); }
+  .map-pin.day-2 { background: var(--sage); }
+  .map-pin.day-3 { background: var(--gold); color: var(--ink); }
+  .map-pin.day-4 { background: var(--dusk); }
+
+  /* Footer / legend */
+  .legend {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    background: var(--cream);
+    padding: 12px 14px;
+    border-radius: 10px;
+    box-shadow: 0 4px 14px var(--shadow);
+    z-index: 400;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .legend-row { display: flex; align-items: center; gap: 8px; }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .legend-label {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .legend-label span { color: var(--ink-soft); font-weight: 500; }
+
+  /* Mobile responsive */
+  .mobile-toggle {
+    display: none;
+    position: absolute;
+    bottom: 20px;
+    right: 16px;
+    z-index: 500;
+    background: var(--ink);
+    color: var(--cream);
+    border: none;
+    padding: 12px 20px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 13px;
+    box-shadow: 0 4px 16px var(--shadow);
+    cursor: pointer;
+  }
+
+  @media (max-width: 780px) {
+    header { padding: 14px 18px 12px; }
+    main { flex-direction: column; position: relative; }
+    aside {
+      width: 100%;
+      max-height: 50vh;
+      border-left: none;
+      border-top: 1px solid var(--cream-dark);
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 600;
+      transform: translateY(calc(100% - 60px));
+      transition: transform 0.3s ease;
+      box-shadow: 0 -6px 22px var(--shadow);
+    }
+    aside.open { transform: translateY(0); }
+    .mobile-toggle { display: block; }
+    aside.open ~ .mobile-toggle { display: none; }
+    .legend { font-size: 10px; padding: 8px 10px; bottom: 80px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-row">
+    <h1>Southwest <em>Road Trip</em></h1>
+    <div class="sub">Vegas · Zion · Death Valley · 4 Days</div>
+  </div>
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-day="all"><span class="tab-dot"></span>All Days</button>
+    <button class="tab" data-day="1"><span class="tab-dot"></span>Thu · Day 1</button>
+    <button class="tab" data-day="2"><span class="tab-dot"></span>Fri · Day 2</button>
+    <button class="tab" data-day="3"><span class="tab-dot"></span>Sat · Day 3</button>
+    <button class="tab" data-day="4"><span class="tab-dot"></span>Sun · Day 4</button>
+  </div>
+</header>
+
+<main>
+  <div id="map"></div>
+  <div class="legend" id="legend">
+    <div class="legend-row"><div class="legend-dot" style="background: var(--canyon)"></div><div class="legend-label">Thursday <span>· Slot canyons</span></div></div>
+    <div class="legend-row"><div class="legend-dot" style="background: var(--sage)"></div><div class="legend-label">Friday <span>· Zion day one</span></div></div>
+    <div class="legend-row"><div class="legend-dot" style="background: var(--gold)"></div><div class="legend-label">Saturday <span>· Zion + Vegas</span></div></div>
+    <div class="legend-row"><div class="legend-dot" style="background: var(--dusk)"></div><div class="legend-label">Sunday <span>· Death Valley loop</span></div></div>
+  </div>
+  <aside id="sidebar"></aside>
+  <button class="mobile-toggle" id="mobileToggle">View Itinerary ↑</button>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<script>
+  const trip = {
+    days: [
+      {
+        num: 1,
+        label: "Thursday",
+        title: "Slot Canyons & Stars",
+        narrative: "Long driving day but the payoff is huge: kayak through Antelope Canyon, sunset at Horseshoe Bend, sleep under the stars.",
+        stops: [
+          { n: 1, time: "11:00 AM", name: "Kayak Antelope Canyon", lat: 36.9195337, lng: -111.4494202, notes: "Drive from Vegas (verify time, ~4.5 hrs with Arizona time change). Apply for the Angels Landing permit first thing this morning. Kayak + hike combo through the slot canyon.", duration: "~1.5 hrs" },
+          { n: 2, time: "5:30 PM", name: "Horseshoe Bend", lat: 36.8768096, lng: -111.5057449, notes: "10 min drive from Antelope. $10 parking. 15-20 min walk each way. Leave by 7 PM.", duration: "30 min" },
+          { n: 3, time: "9:00 PM", name: "Zion View Camping", lat: 37.000834, lng: -112.9594824, notes: "2 hr drive from Horseshoe Bend. Covered wagon camping with stargazing. Heated blankets on site.", duration: "Overnight" }
+        ]
+      },
+      {
+        num: 2,
+        label: "Friday",
+        title: "Zion Day One",
+        narrative: "Full day in Zion. The Narrows or Angels Landing if you got the permit. Pick one and commit. Sleep in St. George.",
+        stops: [
+          { n: 1, time: "8:00 AM", name: "Zion Canyon Visitor Center", lat: 37.2000925, lng: -112.9869847, notes: "Apply for Day 3 Angels Landing permit this morning. Rent Narrows gear (dry pants, neoprene socks, water shoes, walking stick) from outfitters in Springdale. Out by 8 PM.", duration: "All day" },
+          { n: 2, time: "9:30 PM", name: "St. George Inn & Suites", lat: 37.0870707, lng: -113.5831723, notes: "1 hr 25 min drive. Breakfast included, ends 9 AM.", duration: "Overnight" }
+        ]
+      },
+      {
+        num: 3,
+        label: "Saturday",
+        title: "Zion + Vegas",
+        narrative: "Second Zion hike, then back to Vegas for dinner and the Strip.",
+        stops: [
+          { n: 1, time: "8:00 AM", name: "Zion Canyon Visitor Center", lat: 37.2000925, lng: -112.9869847, notes: "Angels Landing (4-6 hrs) if you got the permit, otherwise Scout Lookout (same trail without the final chains, 4-6 hrs).", duration: "4-6 hrs" },
+          { n: 2, time: "5:00 PM", name: "Las Vegas Strip", lat: 36.1129455, lng: -115.1765067, notes: "3 hr drive from Zion. Dinner + the Strip. Book hotel in advance.", duration: "Overnight" }
+        ]
+      },
+      {
+        num: 4,
+        label: "Sunday",
+        title: "Death Valley Loop",
+        narrative: "Lowest, hottest, most colorful day. One big loop from Vegas. ⚠ If this is summer, flip the order so Badwater isn't midday.",
+        stops: [
+          { n: 1, time: "10:00 AM", name: "Badwater Basin", lat: 36.2460841, lng: -116.8185076, notes: "2.5 hr drive from Vegas. Lowest point in North America, salt flats. Look up for the sea level marker on the cliff.", duration: "1 hr" },
+          { n: 2, time: "11:30 AM", name: "Zabriskie Point", lat: 36.4200667, lng: -116.8122303, notes: "25 min drive. Short uphill walk to overlook. Iconic colorful badlands.", duration: "45 min" },
+          { n: 3, time: "12:45 PM", name: "Artists Palette", lat: 36.3634799, lng: -116.8027042, notes: "20 min drive. One-way loop drive through painted hills. Best light is afternoon.", duration: "45 min" },
+          { n: 4, time: "4:30 PM", name: "Mesquite Flat Sand Dunes", lat: 36.6151215, lng: -117.1131444, notes: "42 min drive. Stay for sunset. Then 2.5 hr back to Vegas.", duration: "1.5 hrs" }
+        ]
+      }
+    ]
+  };
+
+  const dayColors = { 1: "#b8482a", 2: "#6b7f5a", 3: "#e0a458", 4: "#6b4e6e" };
+
+  // Init map centered on the SW
+  const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([36.7, -114.5], 7);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+    attribution: '© OpenStreetMap'
+  }).addTo(map);
+
+  // Pins and routes by day
+  const dayLayers = {};
+  const allMarkers = [];
+
+  trip.days.forEach(day => {
+    const layer = L.layerGroup();
+    const coords = [];
+
+    day.stops.forEach(stop => {
+      const icon = L.divIcon({
+        className: '',
+        html: `<div class="map-pin day-${day.num}">${stop.n}</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      const marker = L.marker([stop.lat, stop.lng], { icon });
+      const gmaps = `https://www.google.com/maps/search/?api=1&query=${stop.lat},${stop.lng}`;
+      marker.bindPopup(`
+        <div class="pop-time">${day.label} · ${stop.time} · ${stop.duration}</div>
+        <div class="pop-name">${stop.name}</div>
+        <div class="pop-notes">${stop.notes}</div>
+        <a href="${gmaps}" target="_blank" class="btn btn-primary">Open in Maps →</a>
+      `, { maxWidth: 280 });
+      marker.stopData = { day: day.num, stopNum: stop.n };
+      layer.addLayer(marker);
+      coords.push([stop.lat, stop.lng]);
+      allMarkers.push(marker);
+    });
+
+    // Draw route line connecting stops
+    if (coords.length > 1) {
+      const line = L.polyline(coords, {
+        color: dayColors[day.num],
+        weight: 2.5,
+        opacity: 0.55,
+        dashArray: '6, 8'
+      });
+      layer.addLayer(line);
+    }
+
+    dayLayers[day.num] = layer;
+    layer.addTo(map);
+  });
+
+  // Sidebar render
+  const sidebar = document.getElementById('sidebar');
+
+  function renderSidebar(activeDay) {
+    sidebar.innerHTML = '';
+    const days = activeDay === 'all' ? trip.days : trip.days.filter(d => d.num === parseInt(activeDay));
+
+    days.forEach(day => {
+      const block = document.createElement('div');
+      block.style.marginBottom = activeDay === 'all' ? '32px' : '0';
+      block.innerHTML = `
+        <div class="day-header">${day.label} · Day ${day.num}</div>
+        <div class="day-title">${day.title}</div>
+        <div class="day-narrative">${day.narrative}</div>
+        ${day.stops.map(stop => {
+          const gmaps = `https://www.google.com/maps/search/?api=1&query=${stop.lat},${stop.lng}`;
+          return `
+            <div class="stop" data-day="${day.num}" data-lat="${stop.lat}" data-lng="${stop.lng}">
+              <div class="stop-marker">${stop.n}</div>
+              <div class="stop-time">${stop.time} · ${stop.duration}</div>
+              <div class="stop-name">${stop.name}</div>
+              <div class="stop-notes">${stop.notes}</div>
+              <div class="stop-actions">
+                <a href="${gmaps}" target="_blank" class="btn btn-primary">Maps</a>
+                <button class="btn" data-action="zoom">Show on map</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+      sidebar.appendChild(block);
+    });
+
+    // Bind clicks on stops to fly to that location
+    sidebar.querySelectorAll('.stop').forEach(el => {
+      el.querySelector('[data-action="zoom"]').addEventListener('click', () => {
+        const lat = parseFloat(el.dataset.lat);
+        const lng = parseFloat(el.dataset.lng);
+        const dayNum = parseInt(el.dataset.day);
+        map.flyTo([lat, lng], 13, { duration: 1 });
+        const marker = allMarkers.find(m => {
+          return m.getLatLng().lat === lat && m.getLatLng().lng === lng && m.stopData.day === dayNum;
+        });
+        if (marker) setTimeout(() => marker.openPopup(), 800);
+      });
+      el.querySelector('.stop-name').addEventListener('click', () => el.querySelector('[data-action="zoom"]').click());
+      el.querySelector('.stop-marker').addEventListener('click', () => el.querySelector('[data-action="zoom"]').click());
+    });
+  }
+
+  // Tab switching
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      const day = tab.dataset.day;
+
+      // Show/hide layers
+      Object.keys(dayLayers).forEach(num => {
+        if (day === 'all' || day === num) {
+          dayLayers[num].addTo(map);
+        } else {
+          map.removeLayer(dayLayers[num]);
+        }
+      });
+
+      // Re-fit bounds
+      const visibleMarkers = day === 'all'
+        ? allMarkers
+        : allMarkers.filter(m => m.stopData.day === parseInt(day));
+      if (visibleMarkers.length > 0) {
+        const group = L.featureGroup(visibleMarkers);
+        map.fitBounds(group.getBounds().pad(0.18));
+      }
+
+      renderSidebar(day);
+    });
+  });
+
+  // Initial render
+  renderSidebar('all');
+  const allGroup = L.featureGroup(allMarkers);
+  map.fitBounds(allGroup.getBounds().pad(0.12));
+
+  // Mobile sidebar toggle
+  const mobileToggle = document.getElementById('mobileToggle');
+  mobileToggle.addEventListener('click', () => {
+    document.getElementById('sidebar').classList.toggle('open');
+    mobileToggle.textContent = document.getElementById('sidebar').classList.contains('open')
+      ? 'Hide Itinerary ↓'
+      : 'View Itinerary ↑';
+  });
+</script>
+
+</body>
+</html>
